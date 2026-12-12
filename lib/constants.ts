@@ -35,3 +35,5 @@ export const CONSENT_PARCEIROS =
 export const PRO_SEATS = 10
 export const PRO_PRICE = '9,99'
 export const PRO_CONSENT = 'Concordo em receber contato sobre o plano Pro de licitações e que meu e-mail seja usado para isso. (rascunho — revisar com advogado)'
+// Link de pagamento público do Stripe (não é segredo). Pode ser trocado por NEXT_PUBLIC_PRO_CHECKOUT_URL.
+export const PRO_CHECKOUT_URL = process.env.NEXT_PUBLIC_PRO_CHECKOUT_URL || 'https://buy.stripe.com/bJe28qdjy4FtbVU38RcV205'

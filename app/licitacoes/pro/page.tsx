@@ -1,5 +1,5 @@
 import { proSeatsTaken } from '@/lib/licitacoes'
-import { PRO_SEATS, PRO_PRICE } from '@/lib/constants'
+import { PRO_SEATS, PRO_PRICE, PRO_CHECKOUT_URL } from '@/lib/constants'
 import ProForm from '@/components/ProForm'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +16,7 @@ const BENEFICIOS = [
 export default async function Pro() {
   const taken = await proSeatsTaken()
   const left = taken == null ? null : Math.max(0, PRO_SEATS - taken)
-  const checkout = process.env.NEXT_PUBLIC_PRO_CHECKOUT_URL
+  const checkout = PRO_CHECKOUT_URL
   return (
     <div className="article">
       <h1>Nery Journal Pro</h1>
@@ -30,7 +30,7 @@ export default async function Pro() {
       {!checkout && left !== 0 && <div className="disclosure">O pagamento será liberado em breve. Registre seu interesse abaixo: você garante a oferta de fundadores e avisamos quando abrir.</div>}
       {left === 0 && <div className="disclosure">As vagas de fundadores acabaram. Deixe seu e-mail para ser avisado do próximo valor.</div>}
       <h2>Quero entrar na lista</h2>
-      <p>Informe seu e-mail e o que quer acompanhar (estados, palavras-chave, valor mínimo). Após o pagamento, ativamos seu acesso.</p>
+      <p>Informe seu e-mail e o que quer acompanhar (estados, palavras-chave, valor mínimo). Use o mesmo e-mail do pagamento: assim ativamos seu acesso.</p>
       <ProForm />
     </div>
   )
