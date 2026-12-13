@@ -29,7 +29,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - name: Chave da Anthropic presente?
-        run: if [ -n "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY: ok"; else echo "::warning::ANTHROPIC_API_KEY ausente"; fi
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then echo "chave Anthropic presente"; else echo "::warning::ANTHROPIC_API_KEY ausente"; fi
       - name: Manchetes (construção + ANA/ANTT)
         run: npm run nj:feeds
       - name: Texto das fontes
