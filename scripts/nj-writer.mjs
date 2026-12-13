@@ -29,7 +29,7 @@ async function ask(user) {
   return m ? JSON.parse(m[0]) : { use: false }
 }
 
-const since = new Date(Date.now() - 14 * 3600 * 1000).toISOString()
+const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString()
 const { data: items } = await db.from('nj_pauta_items').select('id,title,url,summary,published_at,source_id').eq('kind', 'noticia').not('url', 'is', null).gte('published_at', since).order('published_at', { ascending: false }).limit(120)
 const { data: srcs } = await db.from('nj_sources').select('id,name,topic,sector')
 const sname = new Map((srcs ?? []).map((s) => [s.id, s]))
@@ -44,6 +44,7 @@ const REG_OK = new Set(['reg-ana', 'reg-antt'])
 const okSrc = (id) => { const s = sname.get(id); return !!s && (s.sector !== 'regulacao' || REG_OK.has(s.id)) }
 const cand = (items ?? []).filter((i) => !usadas.has(i.url) && !JUNK.test(i.title) && okSrc(i.source_id))
 
+console.log(`${(items ?? []).length} manchetes em 48 h; ${cand.length} candidatas depois dos filtros`)
 let feito = 0
 for (const it of cand) {
   if (feito >= MAX) break

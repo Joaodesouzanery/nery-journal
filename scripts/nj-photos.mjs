@@ -1,11 +1,17 @@
 // Liga fotos reais de licença livre (CC0/domínio público, sem exigência de crédito) às matérias publicadas sem foto.
 // Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. Fonte: Wikimedia Commons. Nunca usa fotos dos veículos.
 import { createClient } from '@supabase/supabase-js'
-import { photoQueries, searchCommons, bestPhoto, matchEntity, isBrazilStory, isForeignPhoto, searchLogo, isSectorPhoto, isAbstractStory, topicGroup, photoInGroup, queriesFromTitle, siteLogo, searchPexels, groupQueries, placeMismatch, newsQueries, imageLoads, searchOpenverse, searchPixabay, entityOgImage } from '../collectors/photos.ts'
+import { photoQueries, searchCommons, bestPhoto, matchEntity, isBrazilStory, isForeignPhoto, searchLogo, isSectorPhoto, isAbstractStory, topicGroup, photoInGroup, queriesFromTitle, siteLogo, searchPexels, groupQueries, placeMismatch, newsQueries, imageLoads, searchOpenverse as _searchOpenverse, searchPixabay, entityOgImage } from '../collectors/photos.ts'
 
 const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env
 if (!url || !key) { console.error('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY ausentes'); process.exit(2) }
 const db = createClient(url, key, { auth: { persistSession: false } })
+// Openverse limita pedidos (HTTP 429): no primeiro 429, desliga nesta rodada em vez de insistir em cada matéria.
+let ovOff = false
+const searchOpenverse = async (q) => {
+  if (ovOff) return []
+  try { return await _searchOpenverse(q) } catch (e) { if (/429/.test(String(e))) { ovOff = true; console.log('  openverse: limite (429), desligado nesta rodada'); return [] } throw e }
+}
 
 import { readFileSync } from 'node:fs'
 // "refazer" em .github/triggers/photos: troca as fotos de todas as matérias publicadas (ex.: depois de endurecer o filtro).
@@ -49,7 +55,7 @@ for (const b of (await db.from('nj_photo_blocklist').select('origin_url')).data 
   for (const r of rec ?? []) taken.add(r.origin_url)
 }
 // Fila: publicadas sem foto + matérias retiradas do ar à espera de foto (needs_photo). Ao achar foto, voltam a publicado.
-let q = db.from('nj_articles').select('id,slug,category,title,photo_query,sources,entity_id,needs_photo').is('photo_id', null).eq('is_placeholder', false).or('status.eq.publicado,needs_photo.eq.true').limit(60)
+let q = db.from('nj_articles').select('id,slug,category,title,photo_query,sources,entity_id,needs_photo').is('photo_id', null).eq('is_placeholder', false).or('status.eq.publicado,needs_photo.eq.true').order('created_at', { ascending: false }).limit(Number(process.env.NJ_PHOTOS_MAX || 15))
 const { data: arts, error } = await q
 if (error) { console.error(error.message); process.exit(1) }
 if (!refazer) for (const p of (await db.from('nj_photos').select('origin_url')).data ?? []) taken.add(p.origin_url)

@@ -15,6 +15,20 @@ em lugar plausível (nada de neve em matéria do Brasil ou do Oriente Médio), s
 A foto precisa ilustrar a MANCHETE: o objeto da notícia (obra, ponte, rodovia, ETE, prédio, canteiro) ou o lugar citado. Foto genérica de outro país em matéria brasileira = reprovar.
 Logo (tipo "logo") só é aceitável se a manchete for SOBRE aquela entidade E o assunto não for uma obra/lugar fotografável (ex.: balanço, evento, nomeação). Se a manchete fala de uma obra, ponte, rodovia ou estação, logo = reprovar. Responda APENAS JSON: {"aprovada": true|false, "motivo": "curto"}`
 
+// A Anthropic nem sempre consegue baixar links do Wikimedia: baixamos aqui (miniatura) e mandamos em base64.
+async function imageBlock(u) {
+  let src = u
+  const m = /upload\.wikimedia\.org\/wikipedia\/commons\/(?!thumb\/)(\w)\/(\w\w)\/([^/?#]+)$/.exec(u)
+  if (m) src = `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${m[2]}/${m[3]}/800px-${m[3]}`
+  const r = await fetch(src, { headers: { 'user-agent': 'nery-journal-curator/0.2 (+https://github.com/Joaodesouzanery/nery-journal)' }, signal: AbortSignal.timeout(30000) })
+  if (!r.ok) throw new Error(`imagem HTTP ${r.status}`)
+  let type = (r.headers.get('content-type') || 'image/jpeg').split(';')[0]
+  if (!/^image\/(jpeg|png|gif|webp)$/.test(type)) type = 'image/jpeg'
+  const buf = Buffer.from(await r.arrayBuffer())
+  if (buf.length > 4.5e6) throw new Error('imagem grande demais')
+  return { type: 'image', source: { type: 'base64', media_type: type, data: buf.toString('base64') } }
+}
+
 async function review(article, photo) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -22,7 +36,7 @@ async function review(article, photo) {
     body: JSON.stringify({
       model: MODEL, max_tokens: 200, system: SYSTEM,
       messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'url', url: photo.url } },
+        await imageBlock(photo.url),
         { type: 'text', text: `Manchete: ${article.title}\nLide: ${article.lede}\nTipo: ${photo.kind}` },
       ] }],
     }),
