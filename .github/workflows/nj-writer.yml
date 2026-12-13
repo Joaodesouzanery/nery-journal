@@ -3,9 +3,7 @@ name: nj-writer
 on:
   push:
     paths: ['.github/triggers/writer']
-  schedule:
-    - cron: '10 10,15,21 * * *'            # 07:10, 12:10, 18:10 (Brasília): rodadas grandes
-    - cron: '25 11,13,17,19,23 * * *'      # rodadas rápidas, a cada ~2 h
+  # cron desligado em 13/12: a rotina diária é o nj-rodada (só Construção). Disparo manual continua.
   workflow_dispatch:
 jobs:
   writer:

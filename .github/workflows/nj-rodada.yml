@@ -1,0 +1,65 @@
+name: nj-rodada
+# Rodada diária completa, sem depender do chat (só Construção por enquanto; Regulação e PNCP pausados — dono, 13/12).
+# feeds (construção + ANA/ANTT) -> textos -> 3 matérias -> fotos + curador -> cópia das fotos -> trava -> pacote de posts.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/triggers/rodada']
+  schedule:
+    - cron: '30 9 * * *'   # 06h30 (Brasília)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: nj-rodada, cancel-in-progress: false }
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+  PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+  NJ_SO_CONSTRUCAO: '1'
+  NJ_MAX: '3'
+jobs:
+  rodada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: Chave da Anthropic presente?
+        run: if [ -n "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY: ok"; else echo "::warning::ANTHROPIC_API_KEY ausente"; fi
+      - name: Manchetes (construção + ANA/ANTT)
+        run: npm run nj:feeds
+      - name: Texto das fontes
+        if: ${{ !cancelled() }}
+        run: npm run nj:texts
+      - name: 3 matérias de Construção
+        if: ${{ !cancelled() }}
+        run: node scripts/nj-writer.mjs
+      - name: Fotos + curador (2 voltas)
+        if: ${{ !cancelled() }}
+        run: |
+          npm run nj:photos && npm run nj:curator
+          npm run nj:photos && npm run nj:curator
+      - name: Reconferir fotos já publicadas (regra nova)
+        if: ${{ !cancelled() && contains(github.event.head_commit.message || '', 'recheck') }}
+        run: NJ_RECHECK=1 npm run nj:curator && npm run nj:photos && npm run nj:curator
+      - name: Cópia das fotos aprovadas
+        if: ${{ !cancelled() }}
+        run: npm run nj:photo-store
+      - name: Trava final (nenhuma matéria sem imagem)
+        if: ${{ !cancelled() }}
+        run: node scripts/nj-check-imagens.mjs
+      - name: Pacote de posts
+        if: ${{ !cancelled() && hashFiles('scripts/nj-posts.mjs') != '' }}
+        run: node scripts/nj-posts.mjs
+      - name: Commit do pacote
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "nery-journal-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs social 2>/dev/null || true
+          git commit -qm "Rodada automática $(date -u +%F)" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main

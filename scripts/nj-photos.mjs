@@ -63,11 +63,6 @@ for (const a of arts ?? []) {
   let chosen = null
   const br = isBrazilStory(a.sources ?? [])
   const ent = (a.entity_id && ents.find((e) => e.id === a.entity_id)) || matchEntity(a.title, ents)
-  // 1b) foto de destaque do site oficial da entidade (CAESB -> foto da CAESB)
-  if (!chosen && ent?.site) { // primeiro: a foto do site da própria entidade (dono, 21/11)
-    const og = await entityOgImage(ent.site)
-    if (og && !taken.has(og)) chosen = { url: og, origin_url: og, license: 'uso editorial', credit: ent.name, q: `site ${ent.name}`, kind: 'photo', text: ent.name }
-  }
   // 1) foto livre da própria entidade; 2) logo da entidade
   if (ent) {
     try {
@@ -119,7 +114,7 @@ for (const a of arts ?? []) {
   }
   // 3b) foto genérica do MESMO assunto (grupo), sem mínimo de termos; primeiro as ainda não usadas, depois (último recurso) qualquer uma
   // Openverse genérico do grupo
-  if (!chosen) for (const q of groupQueries(group)) {
+  if (!chosen && !ent) for (const q of groupQueries(group)) {
     try {
       const found = (await searchOpenverse(q)).filter((p) => !taken.has(p.origin_url) && photoInGroup(p, group) && !placeMismatch(a.title, p, br))
       const pick = found[Math.floor(Math.random() * Math.min(found.length, 5))]
@@ -128,7 +123,7 @@ for (const a of arts ?? []) {
     await new Promise((r) => setTimeout(r, 800))
   }
   // Pexels genérico do grupo; depois Commons. Nunca repete foto (sem foto, a matéria fica escondida).
-  if (!chosen && PEXELS) for (const q of groupQueries(group)) {
+  if (!chosen && !ent && PEXELS) for (const q of groupQueries(group)) {
     try {
       const found = (await searchPexels(q, PEXELS)).filter((p) => !taken.has(p.origin_url) && !placeMismatch(a.title, p, br))
       const pick = found[Math.floor(Math.random() * Math.min(found.length, 5))]
@@ -138,7 +133,7 @@ for (const a of arts ?? []) {
   }
   {
     for (const q of groupQueries(group)) {
-      if (chosen) break
+      if (chosen || ent) break
       try {
         let found = (await searchCommons(q)).filter((p) => !taken.has(p.origin_url) && photoInGroup(p, group) && !placeMismatch(a.title, p, br))
         if (br) found = found.filter((p) => !isForeignPhoto(p))
@@ -147,6 +142,11 @@ for (const a of arts ?? []) {
       } catch (e) { console.log(`  grupo "${q}": ${e}`) }
       await new Promise((r) => setTimeout(r, 1000))
     }
+  }
+  // 3c) imagem de destaque do site da entidade: tratada como LOGO (costuma ser marca), só antes do logo puro
+  if (!chosen && ent?.site) {
+    const og = await entityOgImage(ent.site)
+    if (og && !taken.has(og)) chosen = { url: og, origin_url: og, license: 'uso editorial', credit: ent.name, q: `site ${ent.name}`, kind: 'logo', text: ent.name }
   }
   // 4) logo SÓ quando a matéria é sobre a entidade e nada de foto serviu (nunca logo do veículo)
   if (!chosen && ent) {

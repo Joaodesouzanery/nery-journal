@@ -12,7 +12,8 @@ const db = createClient(url, key, { auth: { persistSession: false } })
 const SYSTEM = `Você é o editor de fotografia de um jornal de Construção, Engenharia e Saneamento.
 Recebe a manchete, o lide e uma foto. Aprove só se a foto mostrar o MESMO assunto (ex.: estação de esgoto para matéria de saneamento, ponte para matéria de ponte),
 em lugar plausível (nada de neve em matéria do Brasil ou do Oriente Médio), sem pessoas em destaque, sem texto/marca d'água, e com boa qualidade.
-Logo só é aceitável se a matéria for SOBRE aquela entidade. Responda APENAS JSON: {"aprovada": true|false, "motivo": "curto"}`
+A foto precisa ilustrar a MANCHETE: o objeto da notícia (obra, ponte, rodovia, ETE, prédio, canteiro) ou o lugar citado. Foto genérica de outro país em matéria brasileira = reprovar.
+Logo (tipo "logo") só é aceitável se a manchete for SOBRE aquela entidade E o assunto não for uma obra/lugar fotografável (ex.: balanço, evento, nomeação). Se a manchete fala de uma obra, ponte, rodovia ou estação, logo = reprovar. Responda APENAS JSON: {"aprovada": true|false, "motivo": "curto"}`
 
 async function review(article, photo) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -37,7 +38,9 @@ async function review(article, photo) {
 
 const { data: arts, error } = await db.from('nj_articles')
   .select('id,slug,title,lede,photo:nj_photos!inner(id,url,origin_url,kind,approved)')
-  .eq('status', 'publicado').not('photo_id', 'is', null).is('photo.approved', null).limit(60)
+  .eq('status', 'publicado').not('photo_id', 'is', null)
+  // NJ_RECHECK=1: confere de novo TODAS as publicadas (inclusive as já aprovadas), com a regra nova
+  .or(process.env.NJ_RECHECK ? 'approved.is.null,approved.eq.true' : 'approved.is.null', { referencedTable: 'photo' }).limit(60)
 if (error) { console.error(error.message); process.exit(1) }
 
 let ok = 0, bad = 0

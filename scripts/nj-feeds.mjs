@@ -15,8 +15,11 @@ if (error) { console.error(error.message); process.exit(1) }
 const REG = /gov\.br\/(ana|aneel|anp|antt|antaq|anac|anatel|anm|cade|arsesp)\//i
 const sectorOf = (src, link) => (src.sector === 'regulacao' || REG.test(link ?? '')) ? 'regulacao' : 'construcao'
 
+// NJ_SO_CONSTRUCAO=1: Regulação pausada (dono, 13/12) — só fontes de construção + ANA e ANTT.
+const soC = !!process.env.NJ_SO_CONSTRUCAO
 let failed = 0
 for (const s of sources) {
+  if (soC && s.sector === 'regulacao' && !['reg-ana', 'reg-antt'].includes(s.id)) continue
   try {
     const u = new URL(s.feed_url)
     const rb = await fetch(new URL('/robots.txt', u), { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(10000) }).catch(() => null)

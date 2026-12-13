@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['.github/triggers/feeds']
-  schedule:
-    - cron: '55 10,12,14,16,18,20,22 * * *'   # 07:55, 09:55, ... 19:55 (Brasília)
+  # cron desligado em 13/12: a rotina diária é o nj-rodada (só Construção). Disparo manual continua.
   workflow_dispatch:
 jobs:
   feeds:
