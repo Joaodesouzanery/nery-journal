@@ -42,7 +42,7 @@ jobs:
       - name: Fotos + curador (2 voltas)
         if: ${{ !cancelled() }}
         run: |
-          npm run nj:photos && npm run nj:curator
+          node scripts/nj-photo-pick.mjs
           npm run nj:photos && npm run nj:curator
       - name: Reconferir fotos já publicadas (regra nova)
         if: ${{ !cancelled() && contains(github.event.head_commit.message || '', 'recheck') }}

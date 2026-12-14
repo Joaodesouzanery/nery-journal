@@ -99,7 +99,7 @@ export async function searchCommons(query: string): Promise<CommonsPhoto[]> {
     action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: '30',
     gsrsearch: `${query} filetype:bitmap`, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '1200', origin: '*',
   }).toString()
-  const res = await fetch(u, { headers: { 'user-agent': 'nery-journal-photos/0.1 (https://github.com/Joaodesouzanery/nery-journal; neryadministrativo@gmail.com)' }, signal: AbortSignal.timeout(20000) })
+  const res = await fetch(u, { headers: { 'user-agent': 'nery-journal-photos/0.1 (+https://github.com/Joaodesouzanery/nery-journal)' }, signal: AbortSignal.timeout(20000) })
   if (!res.ok) throw new Error(`Commons HTTP ${res.status}`)
   const body = (await res.json()) as { query?: { pages?: Record<string, CommonsPage> } }
   return pickPhotos(Object.values(body.query?.pages ?? {}))
@@ -137,7 +137,7 @@ export async function searchLogo(name: string): Promise<Logo | null> {
     action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: '15',
     gsrsearch: `${name} logo`, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '600', origin: '*',
   }).toString()
-  const res = await fetch(u, { headers: { 'user-agent': 'nery-journal-photos/0.1 (https://github.com/Joaodesouzanery/nery-journal; neryadministrativo@gmail.com)' }, signal: AbortSignal.timeout(20000) })
+  const res = await fetch(u, { headers: { 'user-agent': 'nery-journal-photos/0.1 (+https://github.com/Joaodesouzanery/nery-journal)' }, signal: AbortSignal.timeout(20000) })
   if (!res.ok) return null
   const body = (await res.json()) as { query?: { pages?: Record<string, CommonsPage> } }
   const key = name.toLowerCase().split(/\s+/)[0]

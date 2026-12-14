@@ -33,7 +33,7 @@ const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString()
 const { data: items } = await db.from('nj_pauta_items').select('id,title,url,summary,published_at,source_id').eq('kind', 'noticia').not('url', 'is', null).gte('published_at', since).order('published_at', { ascending: false }).limit(120)
 const { data: srcs } = await db.from('nj_sources').select('id,name,topic,sector')
 const sname = new Map((srcs ?? []).map((s) => [s.id, s]))
-const { data: arts } = await db.from('nj_articles').select('slug,sources').gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
+const { data: arts } = await db.from('nj_articles').select('slug,sources,title').gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
 const usadas = new Set((arts ?? []).flatMap((a) => (a.sources ?? []).map((s) => s.url)))
 const slugs = new Set((arts ?? []).map((a) => a.slug))
 const { data: texts } = await db.from('nj_source_texts').select('url,text').eq('status', 'ok').in('url', (items ?? []).map((i) => i.url))
@@ -46,6 +46,10 @@ const cand = (items ?? []).filter((i) => !usadas.has(i.url) && !JUNK.test(i.titl
 
 console.log(`${(items ?? []).length} manchetes em 48 h; ${cand.length} candidatas depois dos filtros`)
 let feito = 0
+// não repetir assunto: títulos de 7 dias + os feitos nesta rodada
+const toks = (t) => new Set((t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 3))
+const feitos = (arts ?? []).map((a) => toks(a.title))
+const repete = (t) => { const a = toks(t); return feitos.some((b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return a.size && n / Math.min(a.size, b.size || 1) >= 0.6 }) }
 for (const it of cand) {
   if (feito >= MAX) break
   const src = sname.get(it.source_id)
@@ -63,14 +67,14 @@ for (const it of cand) {
     }
     if (!r.ok) { console.log(`[REPROVADO] ${it.title.slice(0, 70)}: ${r.issues.map((i) => i.code).join(',')}`); continue }
     const slug = slugify(out.title)
-    if (slugs.has(slug)) continue
+    if (slugs.has(slug) || repete(out.title) || repete(it.title)) { console.log(`[REPETE] ${out.title}`); continue }
     const { error } = await db.from('nj_articles').insert({
       slug, sector: 'construcao', category: out.category || 'Mercado', title: out.title, lede: out.lede, body_md: out.body_md, facts: out.facts ?? [],
       sources: [{ name: src?.name ?? 'Fonte', url: it.url, primary: false }], photo_query: out.photo_query ?? null, uf: /^[A-Z]{2}$/.test(out.uf ?? '') ? out.uf : null,
       status: 'em_revisao', needs_photo: true, is_placeholder: false, ai_assisted: true, reviewed_by: 'auto-verificador', reviewed_at: new Date().toISOString(), published_at: new Date().toISOString(),
     })
     if (error) { console.log(`[ERRO] ${error.message}`); continue }
-    slugs.add(slug); feito++
+    slugs.add(slug); feitos.push(toks(out.title)); feito++
     console.log(`[OK ] ${out.title}`)
   } catch (e) { console.log(`[ERRO] ${it.title.slice(0, 60)}: ${e}`) }
 }
